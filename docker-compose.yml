@@ -1,0 +1,75 @@
+services:
+  postgresql:
+    build:
+      context: ./Postgresql
+      dockerfile: Dockerfile
+    container_name: postgresql-db
+    environment:
+      POSTGRES_DB: db_viaje_persona
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+    ports:
+      - "5439:5432"
+    volumes:
+      - ./Postgresql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - red-sustitutorio
+
+  keycloak:
+    build:
+      context: ./Keycloak
+      dockerfile: Dockerfile
+    container_name: keycloak-security
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8089:8080"
+    depends_on:
+      - postgresql
+    networks:
+      - red-sustitutorio
+
+  ms-viaje-persona:
+    build:
+      context: ./ms-viaje-persona
+      dockerfile: ../Java/Dockerfile
+    container_name: ms-viaje-persona
+    ports:
+      - "8091:8081"
+    environment:
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgresql:5432/db_viaje_persona
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/spring-realm
+    depends_on:
+      - postgresql
+      - keycloak
+    networks:
+      - red-sustitutorio
+
+  ms-vuelo:
+    build:
+      context: ./ms-vuelo
+      dockerfile: ../Java/Dockerfile
+    container_name: ms-vuelo
+    ports:
+      - "8092:8082"
+    environment:
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgresql:5432/db_vuelo
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/spring-realm
+      MS_VIAJE_PERSONA_URL: http://ms-viaje-persona:8081
+    depends_on:
+      - postgresql
+      - keycloak
+      - ms-viaje-persona
+    networks:
+      - red-sustitutorio
+
+networks:
+  red-sustitutorio:
+    driver: bridge
